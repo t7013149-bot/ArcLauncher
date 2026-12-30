@@ -1,0 +1,61 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [rootless, roothide]
+    env:
+      SDK_NAME: iPhoneOS16.5.sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install ldid make xz dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          xcodebuild -version
+
+      - name: Theos (${{ matrix.scheme }})
+        run: |
+          if [ "${{ matrix.scheme }}" = "roothide" ]; then REPO=https://github.com/roothide/theos.git; else REPO=https://github.com/theos/theos.git; fi
+          git clone --recursive --depth 1 "$REPO" "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "theos repo: $REPO commit: $(git -C $HOME/theos rev-parse HEAD)"
+          git -C "$HOME/theos" submodule status
+
+      - name: SDK (theos/sdks)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          git -C /tmp/sdks sparse-checkout set "$SDK_NAME"
+          echo "sdks commit: $(git -C /tmp/sdks rev-parse HEAD)"
+          mkdir -p "$THEOS/sdks"
+          cp -R "/tmp/sdks/$SDK_NAME" "$THEOS/sdks/"
+          ls "$THEOS/sdks"
+
+      - name: Build
+        run: |
+          if [ "${{ matrix.scheme }}" = "roothide" ]; then export THEOS_ROOTHIDE="$THEOS"; else export THEOS_ROOTLESS="$THEOS"; fi
+          ./scripts/build.sh ${{ matrix.scheme }}
+
+      - name: Report
+        run: |
+          echo "source commit: $GITHUB_SHA"
+          echo "theos commit:  $(git -C $THEOS rev-parse HEAD)"
+          echo "sdk: $SDK_NAME"
+          shasum -a 256 dist/${{ matrix.scheme }}/*.deb | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArcLauncher-${{ matrix.scheme }}
+          path: dist/${{ matrix.scheme }}/*.deb
+          if-no-files-found: error

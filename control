@@ -1,0 +1,9 @@
+Package: com.ttbo773.arclauncher
+Name: ArcLauncher
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: 扇形 (ARC) 快捷启动器：屏幕角落划出多层扇形 App 菜单，松手即打开。只做启动，不含分屏。
+Maintainer: ttbo773
+Author: ttbo773
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, firmware (>= 15.0)
