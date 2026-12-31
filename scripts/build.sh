@@ -18,9 +18,8 @@ build() {
   # verify: both slices present in every Mach-O
   local tmp; tmp="$(mktemp -d)"
   for deb in dist/$scheme/*.deb; do
-    dpkg-deb -I "$deb" | sed -n '/Package:/,$p'
-    dpkg-deb -x "$deb" "$tmp"
-    find "$tmp" -type f \( -name '*.dylib' -o -perm -111 \) | while read -r f; do
+    (cd "$tmp" && ar x "$OLDPWD/$deb" && mkdir -p root ctl && tar xf data.tar.* -C root && tar xf control.tar.* -C ctl && cat ctl/control)
+    find "$tmp/root" -type f \( -name '*.dylib' -o -perm -111 \) | while read -r f; do
       if file "$f" | grep -q Mach-O; then
         archs="$(lipo -archs "$f")"; echo "  $f -> $archs"
         [[ "$archs" == *arm64e* && "$archs" == *arm64* ]] || { echo "missing slice in $f"; exit 1; }

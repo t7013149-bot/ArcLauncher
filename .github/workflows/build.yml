@@ -19,10 +19,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tools
+      - name: Tools (no Homebrew)
         run: |
-          brew install ldid make xz dpkg
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          set -e
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o "$HOME/bin/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64
+          chmod +x "$HOME/bin/ldid"
+          curl -fsSL https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz | tar xz -C /tmp
+          (cd /tmp/make-4.4.1 && ./configure --prefix="$HOME/gmake" >/dev/null && make -j4 >/dev/null && make install >/dev/null)
+          echo "$HOME/gmake/bin" >> "$GITHUB_PATH"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          echo "THEOS_PLATFORM_DEB_COMPRESSION_TYPE=gzip" >> "$GITHUB_ENV"
+          "$HOME/bin/ldid" 2>&1 | head -1 || true
+          "$HOME/gmake/bin/make" --version | head -1
           xcodebuild -version
 
       - name: Theos (${{ matrix.scheme }})
